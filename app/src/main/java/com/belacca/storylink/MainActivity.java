@@ -90,6 +90,8 @@ public class MainActivity extends Activity {
     private YoutubeLink currentLink;
     private boolean saving;
     private boolean handoffAttempted;
+    private boolean suppressTextWatcher;
+    private String lastKnownText = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -141,6 +143,15 @@ public class MainActivity extends Activity {
 
             @Override
             public void afterTextChanged(Editable s) {
+                String current = s == null ? "" : s.toString();
+                if (suppressTextWatcher) {
+                    lastKnownText = current;
+                    return;
+                }
+                if (current.equals(lastKnownText)) {
+                    return;
+                }
+                lastKnownText = current;
                 onInputEdited();
             }
         });
@@ -227,7 +238,13 @@ public class MainActivity extends Activity {
         }
         CharSequence shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
         String text = shared == null ? "" : shared.toString();
-        linkInput.setText(text);
+        suppressTextWatcher = true;
+        try {
+            linkInput.setText(text);
+        } finally {
+            suppressTextWatcher = false;
+        }
+        lastKnownText = text;
         submitLink();
     }
 
