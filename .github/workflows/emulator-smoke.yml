@@ -1,0 +1,132 @@
+name: Android emulator smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'Android CI run ID whose debug APK to install (empty = latest successful run)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-emulator-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Headless emulator smoke check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select JDK 17
+        run: |
+          set -euo pipefail
+          if [ -n "${JAVA_HOME_17_X64:-}" ] && [ -x "${JAVA_HOME_17_X64}/bin/javac" ]; then
+            echo "JAVA_HOME=${JAVA_HOME_17_X64}" >> "$GITHUB_ENV"
+            echo "${JAVA_HOME_17_X64}/bin" >> "$GITHUB_PATH"
+          fi
+          java -version
+
+      - name: Verify KVM acceleration on the hosted runner
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK}" >> "$GITHUB_ENV"
+          SDKMANAGER="${SDK}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          test -r /dev/kvm
+          test -w /dev/kvm
+          ls -l /dev/kvm
+          if [ ! -x "${SDK}/emulator/emulator" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" "emulator"
+          fi
+          "${SDK}/emulator/emulator" -accel-check
+          "${SDK}/emulator/emulator" -version | head -3
+
+      - name: Resolve and download selected debug APK
+        id: selected
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          set -euo pipefail
+          RUN_ID="${BUILD_RUN_ID}"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow android-ci.yml \
+              --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          fi
+          test -n "$RUN_ID"
+          SHA="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)"
+          rm -rf downloaded-apk
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name story-link-debug-apk --dir downloaded-apk
+          APK="$(find downloaded-apk -name '*.apk' -type f | head -1)"
+          test -n "$APK"
+          cp "$APK" "${RUNNER_TEMP}/story-link-debug.apk"
+          APK_SHA256="$(sha256sum "${RUNNER_TEMP}/story-link-debug.apk" | awk '{print $1}')"
+          echo "run_id=${RUN_ID}" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "apk=${RUNNER_TEMP}/story-link-debug.apk" >> "$GITHUB_OUTPUT"
+          echo "apk_sha256=${APK_SHA256}" >> "$GITHUB_OUTPUT"
+          echo "Selected Android CI run ${RUN_ID} at commit ${SHA}, APK sha256 ${APK_SHA256}"
+
+      - name: Run emulator and smoke check
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 2048M
+          disk-size: 4G
+          disable-animations: true
+          disable-spellchecker: true
+          emulator-boot-timeout: 420
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
+          script: |
+            set -euo pipefail
+            adb wait-for-device
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            adb install -r "${{ steps.selected.outputs.apk }}"
+            EMULATOR_SMOKE_REPORT="$GITHUB_WORKSPACE/emulator-smoke-report.txt" \
+            EMULATOR_SCREENSHOT="$GITHUB_WORKSPACE/emulator-smoke.png" \
+              bash scripts/emulator-smoke.sh
+
+      - name: Append emulator evidence to summary
+        if: always()
+        run: |
+          {
+            echo "### Emulator smoke check"
+            echo "- Runner: GitHub-hosted \`ubuntu-24.04\`"
+            echo "- Acceleration: KVM verified with \`emulator -accel-check\`"
+            echo "- Source Android CI run: ${{ steps.selected.outputs.run_id }}"
+            echo "- Source commit: \`${{ steps.selected.outputs.commit_sha }}\`"
+            echo "- APK sha256: \`${{ steps.selected.outputs.apk_sha256 }}\`"
+            echo "- AVD: API 36, target default (AOSP), x86_64, 2 vCPU, 2 GiB RAM"
+            echo '```'
+            cat emulator-smoke-report.txt 2>/dev/null || echo "No report produced"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload emulator smoke evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: story-link-emulator-smoke
+          path: |
+            emulator-smoke-report.txt
+            emulator-smoke.png
+          retention-days: 7
+          if-no-files-found: warn

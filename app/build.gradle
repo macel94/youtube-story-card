@@ -1,0 +1,77 @@
+plugins {
+    id 'com.android.application'
+}
+
+def metaAppId = (project.findProperty('STORY_SHARE_META_APP_ID') ?: '').toString().trim()
+if (!metaAppId.isEmpty() && !(metaAppId ==~ /[0-9]{10,20}/)) {
+    throw new GradleException('STORY_SHARE_META_APP_ID must contain only 10-20 digits when set.')
+}
+
+def debugKeystoreFile = (System.getenv('STORY_LINK_DEBUG_KEYSTORE_FILE') ?: '').trim()
+if (!debugKeystoreFile.isEmpty()) {
+    def required = [
+            'STORY_LINK_DEBUG_KEYSTORE_PASSWORD',
+            'STORY_LINK_DEBUG_KEY_ALIAS',
+            'STORY_LINK_DEBUG_KEY_PASSWORD'
+    ]
+    required.each { name ->
+        if ((System.getenv(name) ?: '').trim().isEmpty()) {
+            throw new GradleException("${name} is required when STORY_LINK_DEBUG_KEYSTORE_FILE is set.")
+        }
+    }
+    if (!file(debugKeystoreFile).isFile()) {
+        throw new GradleException('STORY_LINK_DEBUG_KEYSTORE_FILE does not point to a readable file.')
+    }
+}
+
+android {
+    namespace 'com.belacca.storylink'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.belacca.storylink'
+        minSdk 29
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+        buildConfigField 'String', 'META_APP_ID', "\"${metaAppId}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError true
+        warningsAsErrors false
+    }
+
+    if (!debugKeystoreFile.isEmpty()) {
+        signingConfigs {
+            debug {
+                storeFile file(debugKeystoreFile)
+                storePassword System.getenv('STORY_LINK_DEBUG_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('STORY_LINK_DEBUG_KEY_ALIAS')
+                keyPassword System.getenv('STORY_LINK_DEBUG_KEY_PASSWORD')
+            }
+        }
+        buildTypes {
+            debug {
+                signingConfig signingConfigs.debug
+            }
+        }
+    }
+}
+
+dependencies {
+    // Sole direct production dependency: provides FileProvider for Instagram handoff.
+    implementation 'androidx.core:core:1.10.1'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}
