@@ -60,7 +60,7 @@ log "package version: $(adb shell dumpsys package "$PKG" | grep -m1 versionName 
 adb logcat -c
 
 # Confirm Android resolves the declared ACTION_SEND text/plain share target.
-if adb shell cmd package query-activities --brief -a android.intent.action.SEND -t text/plain \
+if adb shell cmd package query-activities -a android.intent.action.SEND -t text/plain \
     > /tmp/storylink-share-resolvers.txt 2>/dev/null; then
     if grep -Fq "$PKG" /tmp/storylink-share-resolvers.txt; then
         log "PASS: package manager resolves Story Link as an ACTION_SEND text/plain target"
@@ -80,7 +80,9 @@ adb shell am start -W -n "$ACTIVITY" \
     > /tmp/storylink-start1.txt
 cat /tmp/storylink-start1.txt | tee -a "$REPORT"
 
-if ! adb shell dumpsys activity activities | grep -Fq "$PKG/.MainActivity"; then
+if ! adb shell dumpsys activity activities \
+    | grep -E 'mResumedActivity|topResumedActivity' \
+    | grep -F "$PKG" | grep -Fq "MainActivity"; then
     fail "Story Link activity is not the active activity after share launch"
 fi
 log "PASS: app launched from ACTION_SEND"
