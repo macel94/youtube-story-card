@@ -104,15 +104,15 @@ jobs:
           test -f "$APK"
           APKSIGNER="$(ls -1 "${ANDROID_HOME}"/build-tools/*/apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/apksigner.txt
+          ./gradlew --no-daemon :app:dependencies --configuration debugRuntimeClasspath \
+            > /tmp/runtime-deps.txt
+          cat /tmp/runtime-deps.txt
           SIZE="$(stat -c%s "$APK")"
           echo "APK size: ${SIZE} bytes"
           if [ "$SIZE" -ge 5242880 ]; then
             echo "APK exceeds 5 MiB limit" >&2
             exit 1
           fi
-          ./gradlew --no-daemon :app:dependencies --configuration debugRuntimeClasspath \
-            > /tmp/runtime-deps.txt
-          cat /tmp/runtime-deps.txt
           {
             echo "### Story Link Android CI"
             echo "- Commit: \`${GITHUB_SHA}\`"
