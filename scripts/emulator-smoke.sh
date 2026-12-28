@@ -98,7 +98,7 @@ fi
 adb shell am start -W -n "$ACTIVITY" \
     -a android.intent.action.SEND \
     -t text/plain \
-    --es android.intent.extra.TEXT 'not a YouTube link' \
+    --es android.intent.extra.TEXT 'not-a-YouTube-link' \
     > /tmp/storylink-start2.txt
 cat /tmp/storylink-start2.txt | tee -a "$REPORT"
 
