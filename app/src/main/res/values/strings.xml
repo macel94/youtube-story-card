@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Story Link</string>
+    <string name="link_hint">Paste a YouTube link or share one from YouTube</string>
+    <string name="create_card">Create Story Card</string>
+    <string name="open_instagram_story">Open Instagram Story</string>
+    <string name="save_image">Save Image</string>
+    <string name="copy_link">Copy Link</string>
+    <string name="preview_description">Story card preview</string>
+    <string name="initial_status">Paste a YouTube watch, youtu.be, or Shorts link, then create a card.</string>
+    <string name="loading_preview">Loading the video preview…</string>
+    <string name="link_changed">Link changed. Tap Create Story Card to build a new preview.</string>
+    <string name="preview_ready">Preview ready. Save it, copy the link, or open Instagram Story.</string>
+    <string name="story_editor_cue">In Instagram, tap Stickers → Link → Paste.</string>
+    <string name="manual_cue">Manual path: Save Image, then add it as a Story in Instagram. Copy Link, then in Instagram tap Stickers → Link → Paste.</string>
+    <string name="handoff_not_configured">This build has no Meta App ID, so it cannot open Instagram directly. Save Image, then add the card as a Story. Copy Link, then in Instagram tap Stickers → Link → Paste.</string>
+    <string name="instagram_unavailable">Instagram is not available for Story handoff. Save Image, then add the card as a Story. Copy Link, then in Instagram tap Stickers → Link → Paste.</string>
+    <string name="instagram_launch_failed">Instagram did not open. Save Image and Copy Link are still available to finish manually. In Instagram, tap Stickers → Link → Paste.</string>
+    <string name="handoff_return">Back in Story Link. If the card or link sticker is missing, use Save Image and Copy Link. In Instagram, tap Stickers → Link → Paste.</string>
+    <string name="link_copied">Link copied. In Instagram, tap Stickers → Link → Paste.</string>
+    <string name="saving_image">Saving image to your gallery…</string>
+    <string name="save_success">Saved to Pictures/StoryLink in your gallery.</string>
+    <string name="save_failed">Could not save the image. Check free space and try Save Image again.</string>
+    <string name="status_enter_link">Enter a YouTube link first.</string>
+    <string name="status_invalid_link">Preview unavailable. Fix the link or tap Create Story Card to retry.</string>
+    <string name="status_lookup_failed">Preview unavailable. Check the link or tap Create Story Card to retry.</string>
+    <string name="error_metadata_unavailable">YouTube did not return preview details for this video. It may be private, restricted, or unavailable. Check the link or try another video, then tap Create Story Card.</string>
+    <string name="error_timeout">Timed out waiting for YouTube. Check your connection and tap Create Story Card to retry.</string>
+    <string name="error_network">Could not reach YouTube. Check your connection and tap Create Story Card to retry.</string>
+    <string name="error_thumbnail">Could not load the video thumbnail. Tap Create Story Card to retry or try another link.</string>
+    <string name="error_generic">Something went wrong while building the preview. Tap Create Story Card to retry or change the link.</string>
+</resources>
