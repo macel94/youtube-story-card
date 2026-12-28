@@ -50,6 +50,11 @@ wait_for_text() {
         fi
         sleep 1
     done
+    log "UI text nodes:"
+    grep -o 'text="[^"]*"' "$dump_file" | head -80 | tee -a "$REPORT" || true
+    if [ -n "${EMULATOR_SCREENSHOT:-}" ]; then
+        adb exec-out screencap -p > "$EMULATOR_SCREENSHOT" || true
+    fi
     fail "$label (missing text: $expected)"
 }
 
