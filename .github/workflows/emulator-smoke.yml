@@ -40,6 +40,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Install missing emulator runtime library
+        run: |
+          if ! ldconfig -p | grep -q 'libpulse.so.0'; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+
       - name: Verify KVM acceleration on the hosted runner
         run: |
           set -euo pipefail
@@ -58,6 +65,10 @@ jobs:
             "$SDKMANAGER" "emulator"
           fi
           "${SDK}/emulator/emulator" -accel-check
+          if ldd "${SDK}/emulator/emulator" | grep -q 'not found'; then
+            ldd "${SDK}/emulator/emulator"
+            exit 1
+          fi
           "${SDK}/emulator/emulator" -version | head -3
 
       - name: Resolve and download selected debug APK
