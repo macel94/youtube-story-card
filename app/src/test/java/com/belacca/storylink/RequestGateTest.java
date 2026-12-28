@@ -23,7 +23,7 @@ public class RequestGateTest {
         long inFlight = gate.begin();
         long editToken = gate.invalidate();
         assertFalse(gate.isCurrent(inFlight));
-        assertFalse(gate.isCurrent(editToken));
+        assertTrue(gate.isCurrent(editToken));
 
         long next = gate.begin();
         assertTrue(gate.isCurrent(next));

@@ -131,7 +131,8 @@ public final class YoutubeLink {
         try {
             uri = new URI(token);
         } catch (URISyntaxException e) {
-            return HostKind.NOT_YOUTUBE;
+            return looksLikeMalformedYoutubeUrl(token)
+                    ? HostKind.INVALID_YOUTUBE_HOST : HostKind.NOT_YOUTUBE;
         }
         String host = uri.getHost();
         if (host == null) {
@@ -152,6 +153,29 @@ public final class YoutubeLink {
             return HostKind.INVALID_YOUTUBE_HOST;
         }
         return HostKind.NOT_YOUTUBE;
+    }
+
+    private static boolean looksLikeMalformedYoutubeUrl(String token) {
+        String lower = token.toLowerCase(Locale.ROOT);
+        int schemeEnd = lower.indexOf("://");
+        if (schemeEnd < 0) {
+            return false;
+        }
+        String rest = lower.substring(schemeEnd + 3);
+        int end = rest.length();
+        for (int i = 0; i < rest.length(); i++) {
+            char c = rest.charAt(i);
+            if (c == '/' || c == ':' || c == '?' || c == '#') {
+                end = i;
+                break;
+            }
+        }
+        String authority = rest.substring(0, end);
+        return authority.equals("youtube.com")
+                || authority.equals("www.youtube.com")
+                || authority.equals("m.youtube.com")
+                || authority.equals("youtu.be")
+                || authority.equals("www.youtu.be");
     }
 
     private static YoutubeLink parseCandidate(String token) throws InvalidLinkException {
