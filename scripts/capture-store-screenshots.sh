@@ -10,7 +10,6 @@ mkdir -p "$OUT_DIR"
 
 dump_ui() {
     local out="$1"
-    adb shell input keyevent 111 >/dev/null 2>&1 || true
     sleep 1
     adb shell uiautomator dump /sdcard/storylink-ui.xml >/dev/null
     adb shell cat /sdcard/storylink-ui.xml > "$out"
@@ -57,9 +56,18 @@ raise SystemExit(1)
 PY
 )" || {
         echo "Could not find UI element: $resource_id" >&2
+        echo "Available resource ids:" >&2
+        grep -o 'resource-id="[^"]*"' "$ui_file" >&2 | head -40 || true
         return 1
     }
     adb shell input tap $coords
+}
+
+hide_keyboard() {
+    if adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then
+        adb shell input keyevent 4 >/dev/null 2>&1 || true
+        sleep 1
+    fi
 }
 
 capture() {
@@ -78,7 +86,7 @@ adb shell am start -W -n "$ACTIVITY" >/dev/null
 wait_for_text "Create Story Card" "app launched"
 tap_id "$PKG:id/link_input"
 adb shell "input text 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'"
-adb shell input keyevent 111 >/dev/null 2>&1 || true
+hide_keyboard
 sleep 2
 capture "01-paste-youtube-link.png"
 
