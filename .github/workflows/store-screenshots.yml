@@ -1,0 +1,157 @@
+name: Store screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'Android CI run ID whose debug APK to install (empty = latest successful run)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: store-screenshots
+  cancel-in-progress: false
+
+jobs:
+  screenshots:
+    name: Capture Play Store phone screenshots
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select JDK 17
+        run: |
+          set -euo pipefail
+          if [ -n "${JAVA_HOME_17_X64:-}" ] && [ -x "${JAVA_HOME_17_X64}/bin/javac" ]; then
+            echo "JAVA_HOME=${JAVA_HOME_17_X64}" >> "$GITHUB_ENV"
+            echo "${JAVA_HOME_17_X64}/bin" >> "$GITHUB_PATH"
+          fi
+          java -version
+
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install missing emulator runtime library
+        run: |
+          if ! ldconfig -p | grep -q 'libpulse.so.0'; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+
+      - name: Verify KVM acceleration on the hosted runner
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK}" >> "$GITHUB_ENV"
+          SDKMANAGER="${SDK}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          test -r /dev/kvm
+          test -w /dev/kvm
+          if [ ! -x "${SDK}/emulator/emulator" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" "emulator"
+          fi
+          "${SDK}/emulator/emulator" -accel-check
+
+      - name: Resolve and download selected debug APK
+        id: selected
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          set -euo pipefail
+          RUN_ID="${BUILD_RUN_ID}"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow android-ci.yml \
+              --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          fi
+          test -n "$RUN_ID"
+          SHA="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)"
+          rm -rf downloaded-apk
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name story-link-debug-apk --dir downloaded-apk
+          APK="$(find downloaded-apk -name '*.apk' -type f | head -1)"
+          test -n "$APK"
+          cp "$APK" "${RUNNER_TEMP}/story-link-debug.apk"
+          echo "run_id=${RUN_ID}" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "apk=${RUNNER_TEMP}/story-link-debug.apk" >> "$GITHUB_OUTPUT"
+          echo "Selected Android CI run ${RUN_ID} at commit ${SHA}"
+
+      - name: Capture screenshots on headless emulator
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 2048M
+          disk-size: 4G
+          disable-animations: true
+          disable-spellchecker: true
+          emulator-boot-timeout: 420
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
+          script: |
+            adb wait-for-device
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            adb install -r "${{ steps.selected.outputs.apk }}"
+            SCREENSHOT_DIR="$GITHUB_WORKSPACE/store-screenshots" bash scripts/capture-store-screenshots.sh
+
+      - name: Validate screenshot assets
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import os
+          import struct
+
+          files = sorted(glob.glob("store-screenshots/*.png"))
+          if not 2 <= len(files) <= 8:
+              raise SystemExit(f"Expected 2-8 screenshots, found {len(files)}")
+          for path in files:
+              with open(path, "rb") as handle:
+                  header = handle.read(24)
+              if header[:8] != b"\x89PNG\r\n\x1a\n":
+                  raise SystemExit(f"{path}: not a PNG")
+              width, height = struct.unpack(">II", header[16:24])
+              size = os.path.getsize(path)
+              print(f"{path}: {width}x{height}, {size} bytes")
+              if not (320 <= width <= 3840 and 320 <= height <= 3840):
+                  raise SystemExit(f"{path}: dimensions out of range")
+              if width * 16 != height * 9:
+                  raise SystemExit(f"{path}: not 9:16")
+              if size > 8 * 1024 * 1024:
+                  raise SystemExit(f"{path}: exceeds 8 MB")
+          PY
+
+      - name: Append evidence to summary
+        if: always()
+        run: |
+          {
+            echo "### Store screenshots"
+            echo "- Source Android CI run: ${{ steps.selected.outputs.run_id }}"
+            echo "- Source commit: \`${{ steps.selected.outputs.commit_sha }}\`"
+            ls -lh store-screenshots 2>/dev/null || echo "No screenshots produced"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: story-link-store-screenshots
+          path: store-screenshots/*.png
+          retention-days: 90
+          if-no-files-found: warn
