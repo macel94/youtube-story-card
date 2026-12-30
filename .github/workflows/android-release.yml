@@ -177,14 +177,17 @@ jobs:
 
 
           edit_id = json.loads(call("POST", f"{base}/edits", b"{}", "application/json"))["id"]
+          print(f"Created edit {edit_id}", flush=True)
           with open(aab_path, "rb") as bundle_file:
               bundle = json.loads(call("POST", f"{upload}/edits/{edit_id}/bundles?uploadType=media",
                                        bundle_file.read(), "application/octet-stream"))
           version_code = bundle["versionCode"]
+          print(f"Uploaded bundle versionCode {version_code} to edit {edit_id}", flush=True)
           release = {"releases": [{"versionCodes": [str(version_code)], "status": "completed"}]}
           call("PUT", f"{base}/edits/{edit_id}/tracks/{track}", json.dumps(release).encode(), "application/json")
+          print(f"Assigned versionCode {version_code} to the {track} track", flush=True)
           call("POST", f"{base}/edits/{edit_id}:commit")
-          print(f"Uploaded versionCode {version_code} to the {track} track")
+          print(f"Uploaded versionCode {version_code} to the {track} track", flush=True)
           PY
 
       - name: Remove temporary upload keystore
