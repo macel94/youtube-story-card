@@ -67,6 +67,8 @@ Repository variables required/optional:
 - `STORY_LINK_UPLOAD_CERT_SHA256` — upload certificate SHA-256 fingerprint
 - `STORY_SHARE_META_APP_ID` — optional Meta App ID
 
+The release build enables R8 minification and resource shrinking. The generated `mapping.txt` is embedded in the AAB (`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`) so Google Play deobfuscates crashes automatically, and is also uploaded with the workflow as the `story-link-release-mapping` artifact. The app has no native libraries, so there are no native debug symbols to upload.
+
 Run the workflow manually from the Actions tab. By default it builds the signed AAB, uploads it as an artifact, and publishes it to the `production` track. Set **publish** to false to only download the signed AAB, or choose another track (`internal`, `alpha`, or `beta`) for a staged release. The version code defaults to the workflow run number and can be overridden with the `version_code` input.
 
 Before the first Play API publish, link the GCP project `story-link-publishing` under Play Console **Setup → API access** and invite `play-publisher@story-link-publishing.iam.gserviceaccount.com` in **Users & permissions** with release permissions for `com.belacca.storylink`.
