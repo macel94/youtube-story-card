@@ -6,16 +6,16 @@ on:
       publish:
         description: Upload the signed AAB to Google Play
         type: boolean
-        default: false
+        default: true
       track:
         description: Google Play track
         type: choice
         options:
+          - production
           - internal
           - alpha
           - beta
-          - production
-        default: internal
+        default: production
       version_code:
         description: Optional versionCode override (defaults to the workflow run number)
         type: string
