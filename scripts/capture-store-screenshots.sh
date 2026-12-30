@@ -119,7 +119,13 @@ wait_for_text "Preview ready." "first video preview loaded"
 sleep 2
 capture "02-story-card-preview.png"
 
-# Shot 3: loaded preview for a second video via ACTION_SEND.
+# Shot 3: saved-to-gallery confirmation.
+tap_id "$PKG:id/save_button"
+wait_for_text "Saved to Pictures/StoryLink" "card saved to gallery"
+sleep 2
+capture "03-saved-to-gallery.png"
+
+# Shot 4: loaded preview for a second video via ACTION_SEND.
 adb shell am force-stop "$PKG"
 adb shell am start -W -n "$ACTIVITY" \
     -a android.intent.action.SEND \
@@ -127,6 +133,6 @@ adb shell am start -W -n "$ACTIVITY" \
     --es android.intent.extra.TEXT 'https://youtu.be/jNQXAC9IVRw' >/dev/null
 wait_for_text "Preview ready." "second video preview loaded"
 sleep 2
-capture "03-share-to-story-card.png"
+capture "04-share-to-story-card.png"
 
 echo "SCREENSHOTS CAPTURED"

@@ -122,8 +122,8 @@ jobs:
           import struct
 
           files = sorted(glob.glob("store-screenshots/*.png"))
-          if not 2 <= len(files) <= 8:
-              raise SystemExit(f"Expected 2-8 screenshots, found {len(files)}")
+          if len(files) != 4:
+              raise SystemExit(f"Expected 4 screenshots, found {len(files)}")
           for path in files:
               with open(path, "rb") as handle:
                   header = handle.read(24)
