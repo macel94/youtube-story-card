@@ -1,0 +1,192 @@
+name: Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Upload the signed AAB to Google Play
+        type: boolean
+        default: false
+      track:
+        description: Google Play track
+        type: choice
+        options:
+          - internal
+          - alpha
+          - beta
+          - production
+        default: internal
+      version_code:
+        description: Optional versionCode override (defaults to the workflow run number)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build signed release AAB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select JDK 17
+        run: |
+          set -euo pipefail
+          if [ -n "${JAVA_HOME_17_X64:-}" ] && [ -x "${JAVA_HOME_17_X64}/bin/javac" ]; then
+            echo "JAVA_HOME=${JAVA_HOME_17_X64}" >> "$GITHUB_ENV"
+            echo "${JAVA_HOME_17_X64}/bin" >> "$GITHUB_PATH"
+          fi
+          java -version
+          javac -version
+
+      - name: Prepare existing Android SDK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK}" >> "$GITHUB_ENV"
+          SDKMANAGER="${SDK}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          missing=0
+          [ -d "${SDK}/platforms/android-36" ] || missing=1
+          ls "${SDK}"/build-tools/*/apksigner >/dev/null 2>&1 || missing=1
+          if [ "$missing" -eq 1 ]; then
+            echo "Installing missing Android SDK components on the hosted runner"
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            [ -d "${SDK}/platforms/android-36" ] || "$SDKMANAGER" "platforms;android-36"
+            ls "${SDK}"/build-tools/*/apksigner >/dev/null 2>&1 || "$SDKMANAGER" "build-tools;36.0.0"
+          fi
+
+      - name: Set up Gradle with caching
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Prepare upload keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.STORY_LINK_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "STORY_LINK_UPLOAD_KEYSTORE_BASE64 secret is not configured" >&2
+            exit 1
+          fi
+          umask 077
+          KEYSTORE="${RUNNER_TEMP}/story-link-upload.p12"
+          printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > "$KEYSTORE"
+          echo "STORY_LINK_UPLOAD_KEYSTORE_FILE=${KEYSTORE}" >> "$GITHUB_ENV"
+
+      - name: Resolve version code
+        env:
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          version_code="${INPUT_VERSION_CODE:-${GITHUB_RUN_NUMBER}}"
+          if ! [[ "$version_code" =~ ^[1-9][0-9]{0,9}$ ]]; then
+            echo "version_code must be a positive integer with at most 10 digits" >&2
+            exit 1
+          fi
+          echo "STORY_VERSION_CODE=${version_code}" >> "$GITHUB_ENV"
+          echo "Resolved versionCode: ${version_code}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run SDK-free checks
+        run: ./scripts/check-fast.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Lint, run host JVM tests, and build signed release AAB
+        env:
+          STORY_LINK_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.STORY_LINK_UPLOAD_KEYSTORE_PASSWORD }}
+          STORY_LINK_UPLOAD_KEY_ALIAS: ${{ vars.STORY_LINK_UPLOAD_KEY_ALIAS }}
+          STORY_LINK_UPLOAD_KEY_PASSWORD: ${{ secrets.STORY_LINK_UPLOAD_KEYSTORE_PASSWORD }}
+          STORY_SHARE_META_APP_ID: ${{ vars.STORY_SHARE_META_APP_ID }}
+        run: |
+          set -euo pipefail
+          args=("-PSTORY_VERSION_CODE=${STORY_VERSION_CODE}")
+          if [ -n "${STORY_SHARE_META_APP_ID:-}" ]; then
+            args+=("-PSTORY_SHARE_META_APP_ID=${STORY_SHARE_META_APP_ID}")
+          fi
+          ./gradlew --no-daemon lint testDebugUnitTest bundleRelease "${args[@]}"
+
+      - name: Verify signed AAB
+        run: |
+          set -euo pipefail
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          test -f "$AAB"
+          jarsigner -verify "$AAB" | tee /tmp/jarsigner.txt
+          SIZE="$(stat -c%s "$AAB")"
+          echo "AAB size: ${SIZE} bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release AAB artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ success() }}
+        with:
+          name: story-link-release-aab
+          path: app/build/outputs/bundle/release/app-release.aab
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Authenticate to Google Play
+        id: google_play_auth
+        if: ${{ inputs.publish }}
+        uses: google-github-actions/auth@140bb5113ffb6b65a7e9b937a81fa96cf5064462 # v2.1.11
+        with:
+          credentials_json: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
+      - name: Upload AAB to Google Play
+        if: ${{ inputs.publish }}
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.google_play_auth.outputs.access_token }}
+          PLAY_TRACK: ${{ inputs.track }}
+          PACKAGE_NAME: com.belacca.storylink
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+
+          token = os.environ["PLAY_ACCESS_TOKEN"]
+          package = os.environ["PACKAGE_NAME"]
+          track = os.environ["PLAY_TRACK"]
+          aab_path = "app/build/outputs/bundle/release/app-release.aab"
+          base = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{package}"
+          upload = f"https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{package}"
+
+
+          def call(method, url, data=None, content_type=None):
+              headers = {"Authorization": f"Bearer {token}"}
+              if content_type:
+                  headers["Content-Type"] = content_type
+              request = urllib.request.Request(url, data=data, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(request) as response:
+                      return response.read().decode()
+              except urllib.error.HTTPError as error:
+                  body = error.read().decode(errors="replace")
+                  raise SystemExit(f"Google Play API error {error.code}: {body}")
+
+
+          edit_id = json.loads(call("POST", f"{base}/edits", b"{}", "application/json"))["id"]
+          with open(aab_path, "rb") as bundle_file:
+              bundle = json.loads(call("POST", f"{upload}/edits/{edit_id}/bundles?uploadType=media",
+                                       bundle_file.read(), "application/octet-stream"))
+          version_code = bundle["versionCode"]
+          release = {"releases": [{"versionCodes": [str(version_code)], "status": "completed"}]}
+          call("PUT", f"{base}/edits/{edit_id}/tracks/{track}", json.dumps(release).encode(), "application/json")
+          call("POST", f"{base}/edits/{edit_id}:commit")
+          print(f"Uploaded versionCode {version_code} to the {track} track")
+          PY
+
+      - name: Remove temporary upload keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/story-link-upload.p12"

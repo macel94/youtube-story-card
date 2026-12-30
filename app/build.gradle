@@ -24,6 +24,28 @@ if (!debugKeystoreFile.isEmpty()) {
     }
 }
 
+def storyVersionCode = (project.findProperty('STORY_VERSION_CODE') ?: '1').toString().trim()
+if (!(storyVersionCode ==~ /[1-9][0-9]{0,9}/)) {
+    throw new GradleException('STORY_VERSION_CODE must be a positive integer with at most 10 digits.')
+}
+
+def uploadKeystoreFile = (System.getenv('STORY_LINK_UPLOAD_KEYSTORE_FILE') ?: '').trim()
+def uploadKeystorePassword = (System.getenv('STORY_LINK_UPLOAD_KEYSTORE_PASSWORD') ?: '').trim()
+def uploadKeyAlias = (System.getenv('STORY_LINK_UPLOAD_KEY_ALIAS') ?: '').trim()
+def uploadKeyPassword = (System.getenv('STORY_LINK_UPLOAD_KEY_PASSWORD') ?: uploadKeystorePassword).trim()
+if (!uploadKeystoreFile.isEmpty()) {
+    ['STORY_LINK_UPLOAD_KEYSTORE_PASSWORD', 'STORY_LINK_UPLOAD_KEY_ALIAS'].each { name ->
+        if ((System.getenv(name) ?: '').trim().isEmpty()) {
+            throw new GradleException("${name} is required when STORY_LINK_UPLOAD_KEYSTORE_FILE is set.")
+        }
+    }
+    if (!file(uploadKeystoreFile).isFile()) {
+        throw new GradleException('STORY_LINK_UPLOAD_KEYSTORE_FILE does not point to a readable file.')
+    }
+} else if (!uploadKeystorePassword.isEmpty() || !uploadKeyAlias.isEmpty()) {
+    throw new GradleException('STORY_LINK_UPLOAD_KEYSTORE_FILE is required when upload signing environment variables are set.')
+}
+
 android {
     namespace 'com.belacca.storylink'
     compileSdk 36
@@ -32,7 +54,7 @@ android {
         applicationId 'com.belacca.storylink'
         minSdk 29
         targetSdk 36
-        versionCode 1
+        versionCode storyVersionCode.toInteger()
         versionName '1.0'
         buildConfigField 'String', 'META_APP_ID', "\"${metaAppId}\""
     }
@@ -63,6 +85,22 @@ android {
         buildTypes {
             debug {
                 signingConfig signingConfigs.debug
+            }
+        }
+    }
+
+    if (!uploadKeystoreFile.isEmpty()) {
+        signingConfigs {
+            release {
+                storeFile file(uploadKeystoreFile)
+                storePassword uploadKeystorePassword
+                keyAlias uploadKeyAlias
+                keyPassword uploadKeyPassword
+            }
+        }
+        buildTypes {
+            release {
+                signingConfig signingConfigs.release
             }
         }
     }

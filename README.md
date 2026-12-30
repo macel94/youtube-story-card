@@ -50,6 +50,27 @@ The handoff uses `com.instagram.share.ADD_TO_STORY` targeting `com.instagram.and
 
 If the Debian host has no KVM/container path for an accelerated emulator, run the manually triggered **Android emulator smoke** workflow. It verifies KVM on a GitHub-hosted Linux runner, downloads the selected (or latest successful) Android CI APK, boots one headless API 36 AOSP x86_64 AVD, installs the APK, verifies the share target, launches the app, and sends two `ACTION_SEND` text shares (including one into the running app) with deterministic invalid links. It does not call live YouTube or use a real Instagram account.
 
+## Release AAB and Google Play
+
+The **Android release** workflow (`.github/workflows/android-release.yml`) is manually triggered. It builds a signed release App Bundle using the upload key secrets, verifies and uploads it as the `story-link-release-aab` artifact, and optionally publishes it to a Google Play track.
+
+Repository secrets required:
+
+- `STORY_LINK_UPLOAD_KEYSTORE_BASE64` — base64-encoded PKCS12 upload keystore
+- `STORY_LINK_UPLOAD_KEYSTORE_PASSWORD` — keystore/key password
+- `PLAY_SERVICE_ACCOUNT_JSON` — Google Play service account JSON key, only needed when publishing to Play
+
+Repository variables required/optional:
+
+- `STORY_LINK_UPLOAD_KEY_ALIAS` — upload key alias
+- `STORY_LINK_UPLOAD_CERT_PEM` — public upload certificate PEM
+- `STORY_LINK_UPLOAD_CERT_SHA256` — upload certificate SHA-256 fingerprint
+- `STORY_SHARE_META_APP_ID` — optional Meta App ID
+
+Run the workflow manually from the Actions tab. Leave **publish** disabled to only download the signed AAB, or enable it to upload to the selected track (`internal`, `alpha`, `beta`, or `production`). The version code defaults to the workflow run number and can be overridden with the `version_code` input.
+
+Before the first Play API publish, link the GCP project `story-link-publishing` under Play Console **Setup → API access** and invite `play-publisher@story-link-publishing.iam.gserviceaccount.com` in **Users & permissions** with release permissions for `com.belacca.storylink`.
+
 ## Known limitations
 
 - Preview metadata comes from YouTube's keyless oEmbed endpoint; videos that do not expose oEmbed preview data show an actionable error. YouTube is contacted only after an intentional paste submission or share.
