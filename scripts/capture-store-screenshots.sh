@@ -13,6 +13,29 @@ dump_ui() {
     sleep 1
     adb shell uiautomator dump /sdcard/storylink-ui.xml >/dev/null
     adb shell cat /sdcard/storylink-ui.xml > "$out"
+    if grep -Fq "isn't responding" "$out"; then
+        local dialog_coords
+        dialog_coords="$(python3 - "$out" <<'PY'
+import re
+import sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for node in re.findall(r"<node[^>]*>", xml):
+    if 'text="Wait"' in node:
+        bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+        if bounds:
+            left, top, right, bottom = map(int, bounds.groups())
+            print((left + right) // 2, (top + bottom) // 2)
+            raise SystemExit(0)
+raise SystemExit(1)
+PY
+)" || dialog_coords=""
+        if [ -n "$dialog_coords" ]; then
+            adb shell input tap $dialog_coords
+            sleep 2
+            adb shell uiautomator dump /sdcard/storylink-ui.xml >/dev/null
+            adb shell cat /sdcard/storylink-ui.xml > "$out"
+        fi
+    fi
 }
 
 wait_for_text() {
