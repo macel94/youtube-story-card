@@ -73,6 +73,10 @@ Run the workflow manually from the Actions tab. By default it builds the signed 
 
 Before the first Play API publish, link the GCP project `story-link-publishing` under Play Console **Setup → API access** and invite `play-publisher@story-link-publishing.iam.gserviceaccount.com` in **Users & permissions** with release permissions for `com.belacca.storylink`.
 
+## Store screenshots
+
+The manually triggered **Store screenshots** workflow (`.github/workflows/store-screenshots.yml`) boots a 1080 × 1920 Android 16 emulator, installs the latest Android CI debug APK, drives Story Link through link entry and two live previews, and uploads `story-link-store-screenshots` as an artifact. The script is `scripts/capture-store-screenshots.sh`. The workflow validates that every PNG is 9:16, between 320 px and 3,840 px per side, and under 8 MB.
+
 ## Known limitations
 
 - Preview metadata comes from YouTube's keyless oEmbed endpoint; videos that do not expose oEmbed preview data show an actionable error. YouTube is contacted only after an intentional paste submission or share.
