@@ -1,0 +1,115 @@
+name: Play Store assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      screenshot_run_id:
+        description: 'Store screenshots workflow run ID (empty = latest successful run)'
+        required: false
+        type: string
+      language:
+        description: 'Store listing language'
+        required: false
+        type: string
+        default: en-US
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: play-store-assets
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Upload phone screenshots to Play Store listing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Resolve and download screenshots artifact
+        id: selected
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCREENSHOT_RUN_ID: ${{ inputs.screenshot_run_id }}
+        run: |
+          set -euo pipefail
+          RUN_ID="${SCREENSHOT_RUN_ID}"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow store-screenshots.yml \
+              --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          fi
+          test -n "$RUN_ID"
+          rm -rf downloaded-screenshots
+          mkdir -p downloaded-screenshots
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name story-link-store-screenshots --dir downloaded-screenshots
+          find downloaded-screenshots -name '*.png' -type f -print
+          COUNT="$(find downloaded-screenshots -name '*.png' -type f | wc -l)"
+          test "$COUNT" -ge 2
+          echo "run_id=${RUN_ID}" >> "$GITHUB_OUTPUT"
+          echo "Screenshot source run: ${RUN_ID} (${COUNT} files)"
+
+      - name: Authenticate to Google Play
+        id: google_play_auth
+        uses: google-github-actions/auth@140bb5113ffb6b65a7e9b937a81fa96cf5064462 # v2.1.11
+        with:
+          credentials_json: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
+      - name: Upload phone screenshots to Play listing
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.google_play_auth.outputs.access_token }}
+          PACKAGE_NAME: com.belacca.storylink
+          LISTING_LANGUAGE: ${{ inputs.language }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+
+          token = os.environ["PLAY_ACCESS_TOKEN"]
+          package = os.environ["PACKAGE_NAME"]
+          language = os.environ["LISTING_LANGUAGE"]
+          files = sorted(glob.glob("downloaded-screenshots/**/*.png", recursive=True))
+          if len(files) < 2:
+              raise SystemExit("Need at least 2 screenshots")
+          base = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{package}"
+          upload = f"https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{package}"
+
+
+          def call(method, url, data=None, content_type=None):
+              headers = {"Authorization": f"Bearer {token}"}
+              if content_type:
+                  headers["Content-Type"] = content_type
+              request = urllib.request.Request(url, data=data, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(request) as response:
+                      body = response.read().decode()
+                      return json.loads(body) if body else {}
+              except urllib.error.HTTPError as error:
+                  body = error.read().decode(errors="replace")
+                  raise SystemExit(f"Google Play API error {error.code}: {body}")
+
+
+          edit_id = call("POST", f"{base}/edits", b"{}", "application/json")["id"]
+          print(f"Created edit {edit_id}", flush=True)
+          images_path = f"{base}/edits/{edit_id}/listings/{language}"
+          existing = call("GET", f"{images_path}/phoneScreenshots")
+          print(f"Replacing {len(existing.get('images', []))} existing phone screenshots", flush=True)
+          call("DELETE", f"{images_path}/phoneScreenshots")
+          for path in files:
+              with open(path, "rb") as handle:
+                  call("POST", f"{upload}/edits/{edit_id}/listings/{language}/phoneScreenshots?uploadType=media",
+                       handle.read(), "image/png")
+              print(f"Uploaded {os.path.basename(path)}", flush=True)
+          call("POST", f"{base}/edits/{edit_id}:commit")
+          print(f"Committed {len(files)} phone screenshots for {language}", flush=True)
+          PY
