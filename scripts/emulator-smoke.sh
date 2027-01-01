@@ -81,12 +81,20 @@ PY
     adb shell input tap $coords
 }
 
-assert_resumed() {
-    if ! adb shell dumpsys activity activities \
-        | grep -E 'mResumedActivity|topResumedActivity' \
-        | grep -F "$PKG" | grep -Fq "MainActivity"; then
-        fail "Story Link MainActivity is not the active activity"
-    fi
+wait_for_resumed() {
+    local label="$1"
+    local deadline=$((SECONDS + 20))
+    while [ "$SECONDS" -lt "$deadline" ]; do
+        if adb shell dumpsys activity activities \
+            | grep -E 'mResumedActivity|topResumedActivity' \
+            | grep -F "$PKG" | grep -Fq "MainActivity"; then
+            log "PASS: $label"
+            return 0
+        fi
+        sleep 1
+    done
+    adb shell dumpsys activity activities | tail -80 | tee -a "$REPORT" >&2 || true
+    fail "Story Link MainActivity is not the active activity ($label)"
 }
 
 log "device: $(adb shell getprop ro.product.model | tr -d '\r')"
@@ -120,8 +128,7 @@ adb shell am force-stop "$PKG"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 \
     > /tmp/storylink-launcher-start.txt 2>&1
 cat /tmp/storylink-launcher-start.txt | tee -a "$REPORT"
-assert_resumed
-log "PASS: app launched from launcher intent without an explicit component"
+wait_for_resumed "app launched from launcher category without an explicit component"
 wait_for_text "Create Story Card" "normal launcher launch shows Story Link controls" /tmp/storylink-ui-launcher.xml
 wait_for_text "Paste a YouTube watch, youtu.be, or Shorts link" \
     "normal launcher launch shows initial paste guidance" /tmp/storylink-ui-launcher.xml
@@ -153,8 +160,7 @@ adb shell am start -W -n "$ACTIVITY" \
     --es android.intent.extra.TEXT 'https://www.youtube.com/@channel' \
     > /tmp/storylink-start1.txt
 cat /tmp/storylink-start1.txt | tee -a "$REPORT"
-assert_resumed
-log "PASS: app cold-started from ACTION_SEND"
+wait_for_resumed "app cold-started from ACTION_SEND"
 
 wait_for_text "Create Story Card" "UI shows Story Link controls after share" /tmp/storylink-ui1.xml
 wait_for_text "Paste a single YouTube video link" \
@@ -172,8 +178,7 @@ adb shell am start -W -n "$ACTIVITY" \
     --es android.intent.extra.TEXT 'not-a-YouTube-link' \
     > /tmp/storylink-start2.txt
 cat /tmp/storylink-start2.txt | tee -a "$REPORT"
-assert_resumed
-log "PASS: app warm-started from ACTION_SEND into the running activity"
+wait_for_resumed "app warm-started from ACTION_SEND into the running activity"
 
 wait_for_text "No YouTube video link found" \
     "second share into running app replaces the result with fresh feedback" \
