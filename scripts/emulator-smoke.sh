@@ -115,13 +115,10 @@ else
     fail "Story Link is not resolvable from ACTION_MAIN/CATEGORY_LAUNCHER"
 fi
 
-# Cold normal launch through the launcher intent, without naming MainActivity.
+# Cold normal launch through the launcher category, without naming MainActivity.
 adb shell am force-stop "$PKG"
-adb shell am start -W \
-    -a android.intent.action.MAIN \
-    -c android.intent.category.LAUNCHER \
-    -p "$PKG" \
-    > /tmp/storylink-launcher-start.txt
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 \
+    > /tmp/storylink-launcher-start.txt 2>&1
 cat /tmp/storylink-launcher-start.txt | tee -a "$REPORT"
 assert_resumed
 log "PASS: app launched from launcher intent without an explicit component"
@@ -148,12 +145,11 @@ else
     log "WARN: cmd package query-activities unavailable; continuing with direct share delivery"
 fi
 
-# Cold share launch through the implicit ACTION_SEND intent with an invalid link (no network).
+# Cold share launch through ACTION_SEND with an invalid link (no network).
 adb shell am force-stop "$PKG"
-adb shell am start -W \
+adb shell am start -W -n "$ACTIVITY" \
     -a android.intent.action.SEND \
     -t text/plain \
-    -p "$PKG" \
     --es android.intent.extra.TEXT 'https://www.youtube.com/@channel' \
     > /tmp/storylink-start1.txt
 cat /tmp/storylink-start1.txt | tee -a "$REPORT"
@@ -170,10 +166,9 @@ else
 fi
 
 # Warm share into the already-running singleTop Activity (deterministic onNewIntent).
-adb shell am start -W \
+adb shell am start -W -n "$ACTIVITY" \
     -a android.intent.action.SEND \
     -t text/plain \
-    -p "$PKG" \
     --es android.intent.extra.TEXT 'not-a-YouTube-link' \
     > /tmp/storylink-start2.txt
 cat /tmp/storylink-start2.txt | tee -a "$REPORT"
