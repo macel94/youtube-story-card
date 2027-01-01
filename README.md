@@ -2,7 +2,7 @@
 
 Turn a YouTube link into an Instagram Story card on Android.
 
-Story Link accepts a YouTube watch link, `youtu.be` short link, or Shorts link (paste it or share it from YouTube). It downloads the video's real thumbnail and title/channel from YouTube's keyless oEmbed endpoint, renders one 1080 × 1920 JPEG card, and lets you save the image, copy the normalized video URL, or hand the card to Instagram's Story composer. In Instagram, add the Link sticker and paste the copied URL, then publish.
+Story Link accepts a YouTube watch link, `youtu.be` short link, or Shorts link (paste it or share it from YouTube). It downloads the video's real thumbnail and title/channel from YouTube's keyless oEmbed endpoint, renders one 1080 × 1920 JPEG card with the thumbnail centered, the title and channel, and the normalized video link on a visible pill, and lets you save the image, copy the normalized video URL, or hand the card to Instagram's Story composer. In Instagram, add the Link sticker and paste the copied URL, then publish.
 
 ## Quick checks
 

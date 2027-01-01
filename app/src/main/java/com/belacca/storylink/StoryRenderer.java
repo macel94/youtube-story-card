@@ -4,6 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.text.Layout;
 import android.text.StaticLayout;
@@ -17,7 +18,7 @@ public final class StoryRenderer {
     private StoryRenderer() {
     }
 
-    public static Bitmap render(Bitmap thumbnail, String title, String channel) {
+    public static Bitmap render(Bitmap thumbnail, String title, String channel, String link) {
         Bitmap output = Bitmap.createBitmap(
                 StoryLayout.WIDTH, StoryLayout.HEIGHT, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(output);
@@ -76,6 +77,39 @@ public final class StoryRenderer {
         canvas.translate(StoryLayout.TEXT_LEFT, channelTop);
         channelLayout.draw(canvas);
         canvas.restore();
+
+        int linkTop = channelTop + channelLayout.getHeight() + StoryLayout.LINK_GAP;
+        Paint linkBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        linkBackgroundPaint.setColor(StoryLayout.LINK_BACKGROUND_COLOR);
+        RectF linkBox = new RectF(
+                StoryLayout.TEXT_LEFT,
+                linkTop,
+                StoryLayout.TEXT_RIGHT,
+                linkTop + StoryLayout.LINK_HEIGHT);
+        canvas.drawRoundRect(
+                linkBox,
+                StoryLayout.LINK_CORNER_RADIUS,
+                StoryLayout.LINK_CORNER_RADIUS,
+                linkBackgroundPaint);
+
+        TextPaint linkPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        linkPaint.setColor(StoryLayout.LINK_TEXT_COLOR);
+        linkPaint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        linkPaint.setSubpixelText(true);
+        linkPaint.setTextAlign(Paint.Align.CENTER);
+        float linkMaxWidth = StoryLayout.textWidth()
+                - 2f * StoryLayout.LINK_HORIZONTAL_PADDING;
+        float linkTextSize = 34f;
+        linkPaint.setTextSize(linkTextSize);
+        while (linkTextSize > 16f && linkPaint.measureText(link) > linkMaxWidth) {
+            linkTextSize -= 1f;
+            linkPaint.setTextSize(linkTextSize);
+        }
+        Paint.FontMetrics linkMetrics = linkPaint.getFontMetrics();
+        float linkBaseline = linkTop
+                + (StoryLayout.LINK_HEIGHT - (linkMetrics.descent - linkMetrics.ascent)) / 2f
+                - linkMetrics.ascent;
+        canvas.drawText(link, StoryLayout.WIDTH / 2f, linkBaseline, linkPaint);
 
         return output;
     }

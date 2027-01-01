@@ -19,6 +19,10 @@ public class StoryLayoutTest {
         assertTrue(StoryLayout.THUMB_TOP < StoryLayout.THUMB_BOTTOM);
         assertTrue(StoryLayout.TEXT_LEFT < StoryLayout.TEXT_RIGHT);
         assertTrue(StoryLayout.textWidth() > 0);
+        assertEquals("thumbnail box is horizontally centered",
+                StoryLayout.WIDTH - StoryLayout.THUMB_RIGHT, StoryLayout.THUMB_LEFT);
+        assertTrue("thumbnail box is enlarged",
+                StoryLayout.THUMB_RIGHT - StoryLayout.THUMB_LEFT >= 1000);
     }
 
     @Test
@@ -27,9 +31,13 @@ public class StoryLayoutTest {
                 1920, 1080,
                 StoryLayout.THUMB_LEFT, StoryLayout.THUMB_TOP,
                 StoryLayout.THUMB_RIGHT, StoryLayout.THUMB_BOTTOM);
-        assertContained(rect, 1920, 1080, 936, 760);
+        int boxWidth = StoryLayout.THUMB_RIGHT - StoryLayout.THUMB_LEFT;
+        int boxHeight = StoryLayout.THUMB_BOTTOM - StoryLayout.THUMB_TOP;
+        assertContained(rect, 1920, 1080, boxWidth, boxHeight);
         assertEquals(StoryLayout.THUMB_LEFT, rect[0]);
         assertEquals(StoryLayout.THUMB_RIGHT, rect[2]);
+        assertEquals(rect[1] - StoryLayout.THUMB_TOP,
+                StoryLayout.THUMB_BOTTOM - rect[3]);
     }
 
     @Test
@@ -38,27 +46,37 @@ public class StoryLayoutTest {
                 480, 360,
                 StoryLayout.THUMB_LEFT, StoryLayout.THUMB_TOP,
                 StoryLayout.THUMB_RIGHT, StoryLayout.THUMB_BOTTOM);
-        assertContained(rect, 480, 360, 936, 760);
-        assertEquals(936, rect[2] - rect[0]);
-        assertEquals(702, rect[3] - rect[1]);
-        assertEquals(StoryLayout.THUMB_TOP + (760 - 702) / 2, rect[1]);
+        int boxWidth = StoryLayout.THUMB_RIGHT - StoryLayout.THUMB_LEFT;
+        int boxHeight = StoryLayout.THUMB_BOTTOM - StoryLayout.THUMB_TOP;
+        assertContained(rect, 480, 360, boxWidth, boxHeight);
+        assertEquals(boxWidth, rect[2] - rect[0]);
+        assertEquals(boxWidth * 3 / 4, rect[3] - rect[1]);
+        assertEquals(StoryLayout.THUMB_TOP + (boxHeight - (boxWidth * 3 / 4)) / 2, rect[1]);
     }
 
     @Test
     public void portraitAndSquareThumbnailsKeepFullImageInsideBox() {
+        int boxWidth = StoryLayout.THUMB_RIGHT - StoryLayout.THUMB_LEFT;
+        int boxHeight = StoryLayout.THUMB_BOTTOM - StoryLayout.THUMB_TOP;
         int[] portrait = StoryLayout.containRect(
                 900, 1600,
                 StoryLayout.THUMB_LEFT, StoryLayout.THUMB_TOP,
                 StoryLayout.THUMB_RIGHT, StoryLayout.THUMB_BOTTOM);
-        assertContained(portrait, 900, 1600, 936, 760);
+        assertContained(portrait, 900, 1600, boxWidth, boxHeight);
         assertEquals(StoryLayout.THUMB_TOP, portrait[1]);
         assertEquals(StoryLayout.THUMB_BOTTOM, portrait[3]);
+        assertEquals(portrait[0] - StoryLayout.THUMB_LEFT,
+                StoryLayout.THUMB_RIGHT - portrait[2]);
 
         int[] square = StoryLayout.containRect(
                 1000, 1000,
                 StoryLayout.THUMB_LEFT, StoryLayout.THUMB_TOP,
                 StoryLayout.THUMB_RIGHT, StoryLayout.THUMB_BOTTOM);
-        assertContained(square, 1000, 1000, 936, 760);
+        assertContained(square, 1000, 1000, boxWidth, boxHeight);
+        assertEquals(square[0] - StoryLayout.THUMB_LEFT,
+                StoryLayout.THUMB_RIGHT - square[2]);
+        assertEquals(square[1] - StoryLayout.THUMB_TOP,
+                StoryLayout.THUMB_BOTTOM - square[3]);
     }
 
     @Test
@@ -70,17 +88,23 @@ public class StoryLayoutTest {
     }
 
     @Test
-    public void textAndStickerSafeAreaLeaveRoomBelowTheCard() {
+    public void textAndLinkStayInsideTheCardAndBelowTheThumbnail() {
         int approximateMaxTitleHeight = StoryLayout.TITLE_MAX_LINES * 80;
         int approximateChannelHeight = 60;
         int lowestContent = StoryLayout.TITLE_TOP + approximateMaxTitleHeight
-                + StoryLayout.CHANNEL_GAP + approximateChannelHeight;
-        assertTrue("Text should stay above the sticker reserve",
+                + StoryLayout.CHANNEL_GAP + approximateChannelHeight
+                + StoryLayout.LINK_GAP + StoryLayout.LINK_HEIGHT;
+        assertTrue("Text and link should stay above the sticker reserve",
                 lowestContent <= StoryLayout.STICKER_SAFE_TOP);
         assertTrue("Sticker reserve should be below the thumbnail",
                 StoryLayout.STICKER_SAFE_TOP > StoryLayout.THUMB_BOTTOM);
-        assertTrue("Sticker reserve should leave meaningful space",
-                StoryLayout.HEIGHT - StoryLayout.STICKER_SAFE_TOP >= 400);
+        assertTrue("Sticker reserve should leave space for Instagram controls",
+                StoryLayout.HEIGHT - StoryLayout.STICKER_SAFE_TOP >= 160);
+        assertTrue("Title should start below the thumbnail box",
+                StoryLayout.TITLE_TOP >= StoryLayout.THUMB_BOTTOM);
+        assertTrue("Link pill should have room for text",
+                StoryLayout.LINK_HEIGHT > 0
+                        && StoryLayout.textWidth() > 2 * StoryLayout.LINK_HORIZONTAL_PADDING);
     }
 
     private static void assertContained(int[] rect, int srcW, int srcH,

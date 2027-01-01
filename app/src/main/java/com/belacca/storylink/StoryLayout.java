@@ -7,21 +7,27 @@ public final class StoryLayout {
     public static final int WIDTH = 1080;
     public static final int HEIGHT = 1920;
 
-    public static final int THUMB_LEFT = 72;
-    public static final int THUMB_TOP = 190;
-    public static final int THUMB_RIGHT = 1008;
-    public static final int THUMB_BOTTOM = 950;
+    public static final int THUMB_LEFT = 36;
+    public static final int THUMB_TOP = 400;
+    public static final int THUMB_RIGHT = 1044;
+    public static final int THUMB_BOTTOM = 1260;
 
-    public static final int TEXT_LEFT = 92;
-    public static final int TEXT_RIGHT = 988;
-    public static final int TITLE_TOP = 1010;
+    public static final int TEXT_LEFT = 72;
+    public static final int TEXT_RIGHT = 1008;
+    public static final int TITLE_TOP = 1300;
     public static final int TITLE_MAX_LINES = 3;
-    public static final int CHANNEL_GAP = 28;
-    public static final int STICKER_SAFE_TOP = 1420;
+    public static final int CHANNEL_GAP = 24;
+    public static final int LINK_GAP = 24;
+    public static final int LINK_HEIGHT = 76;
+    public static final int LINK_CORNER_RADIUS = 24;
+    public static final int LINK_HORIZONTAL_PADDING = 24;
+    public static final int STICKER_SAFE_TOP = 1760;
 
     public static final int BACKGROUND_COLOR = 0xFFF2F0EB;
     public static final int TITLE_COLOR = 0xFF1B1B1B;
     public static final int CHANNEL_COLOR = 0xFF55534E;
+    public static final int LINK_BACKGROUND_COLOR = 0xFF1F5C4A;
+    public static final int LINK_TEXT_COLOR = 0xFFF2F0EB;
 
     private StoryLayout() {
     }

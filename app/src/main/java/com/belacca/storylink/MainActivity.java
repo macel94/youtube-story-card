@@ -322,7 +322,7 @@ public class MainActivity extends Activity {
                 return;
             }
             final Bitmap card = StoryRenderer.render(
-                    thumbnail, metadata.title, metadata.channel);
+                    thumbnail, metadata.title, metadata.channel, link.destinationUrl);
             thumbnail.recycle();
             thumbnail = null;
             if (!gate.isCurrent(token)) {
