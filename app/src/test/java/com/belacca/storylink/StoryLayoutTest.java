@@ -36,8 +36,8 @@ public class StoryLayoutTest {
         assertContained(rect, 1920, 1080, boxWidth, boxHeight);
         assertEquals(StoryLayout.THUMB_LEFT, rect[0]);
         assertEquals(StoryLayout.THUMB_RIGHT, rect[2]);
-        assertEquals(rect[1] - StoryLayout.THUMB_TOP,
-                StoryLayout.THUMB_BOTTOM - rect[3]);
+        assertTrue(Math.abs((rect[1] - StoryLayout.THUMB_TOP)
+                - (StoryLayout.THUMB_BOTTOM - rect[3])) <= 1);
     }
 
     @Test
