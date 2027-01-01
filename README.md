@@ -48,7 +48,7 @@ The handoff uses `com.instagram.share.ADD_TO_STORY` targeting `com.instagram.and
 
 ## Emulator smoke check
 
-If the Debian host has no KVM/container path for an accelerated emulator, run the manually triggered **Android emulator smoke** workflow. It verifies KVM on a GitHub-hosted Linux runner, downloads the selected (or latest successful) Android CI APK, boots one headless API 36 AOSP x86_64 AVD, installs the APK, verifies the share target, launches the app, and sends two `ACTION_SEND` text shares (including one into the running app) with deterministic invalid links. It does not call live YouTube or use a real Instagram account.
+If the Debian host has no KVM/container path for an accelerated emulator, run the manually triggered **Android emulator smoke** workflow. It verifies KVM on a GitHub-hosted Linux runner, downloads the selected (or latest successful) Android CI APK, boots one headless API 36 AOSP x86_64 AVD, installs the APK, verifies launcher resolution and normal launcher startup without naming `MainActivity`, checks manual YouTube URL entry, verifies the share target, and sends two `ACTION_SEND` text shares (cold start and one into the running app) with deterministic invalid links. It does not call live YouTube or use a real Instagram account.
 
 ## Release AAB and Google Play
 
@@ -67,7 +67,7 @@ Repository variables required/optional:
 - `STORY_LINK_UPLOAD_CERT_SHA256` — upload certificate SHA-256 fingerprint
 - `STORY_SHARE_META_APP_ID` — optional Meta App ID
 
-The release build enables R8 minification and resource shrinking. The generated `mapping.txt` is embedded in the AAB (`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`) so Google Play deobfuscates crashes automatically, and is also uploaded with the workflow as the `story-link-release-mapping` artifact. The app has no native libraries, so there are no native debug symbols to upload.
+The release build enables R8 minification and resource shrinking. The generated `mapping.txt` is embedded in the AAB (`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`) so Google Play deobfuscates crashes automatically, and is also uploaded with the workflow as the `story-link-release-mapping` artifact. The app has no native libraries, so there are no native debug symbols to upload. The workflow also inspects the final release AAB manifest with bundletool to verify the exported `MainActivity` keeps both the separate `MAIN`/`LAUNCHER` filter and the `SEND` `text/plain` filter.
 
 Run the workflow manually from the Actions tab. By default it builds the signed AAB, uploads it as an artifact, and publishes it to the `production` track. Set **publish** to false to only download the signed AAB, or choose another track (`internal`, `alpha`, or `beta`) for a staged release. The version code defaults to the workflow run number and can be overridden with the `version_code` input.
 

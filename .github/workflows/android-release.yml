@@ -129,6 +129,54 @@ jobs:
           SIZE="$(stat -c%s "$AAB")"
           echo "AAB size: ${SIZE} bytes" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Verify AAB manifest launcher declaration
+        run: |
+          set -euo pipefail
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          BUNDLETOOL="${RUNNER_TEMP}/bundletool-all-1.18.3.jar"
+          curl -fsSL --retry 3 -o "$BUNDLETOOL" \
+            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          java -jar "$BUNDLETOOL" dump manifest --bundle "$AAB" > /tmp/release-manifest.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          NS = "http://schemas.android.com/apk/res/android"
+
+          def attr(node, name):
+              return node.get(f"{{{NS}}}{name}")
+
+          root = ET.parse("/tmp/release-manifest.xml").getroot()
+          activity = None
+          for candidate in root.findall("./application/activity"):
+              if attr(candidate, "name") in (".MainActivity", "com.belacca.storylink.MainActivity"):
+                  activity = candidate
+                  break
+          if activity is None:
+              raise SystemExit("AAB manifest is missing MainActivity")
+          if attr(activity, "exported") != "true":
+              raise SystemExit("MainActivity is not exported in the AAB manifest")
+
+          launcher_ok = False
+          share_ok = False
+          for intent_filter in activity.findall("intent-filter"):
+              actions = {attr(node, "name") for node in intent_filter.findall("action")}
+              categories = {attr(node, "name") for node in intent_filter.findall("category")}
+              mime_types = {attr(node, "mimeType") for node in intent_filter.findall("data")}
+              if actions == {"android.intent.action.MAIN"} \
+                      and "android.intent.category.LAUNCHER" in categories \
+                      and not mime_types:
+                  launcher_ok = True
+              if "android.intent.action.SEND" in actions \
+                      and "android.intent.category.DEFAULT" in categories \
+                      and "text/plain" in mime_types:
+                  share_ok = True
+          if not launcher_ok:
+              raise SystemExit("AAB manifest is missing a separate MAIN/LAUNCHER intent filter")
+          if not share_ok:
+              raise SystemExit("AAB manifest is missing the SEND text/plain intent filter")
+          print("AAB manifest has MAIN/LAUNCHER and SEND text/plain filters on exported MainActivity")
+          PY
+
       - name: Upload release AAB artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ success() }}
