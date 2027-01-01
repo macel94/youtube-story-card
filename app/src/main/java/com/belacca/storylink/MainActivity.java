@@ -743,6 +743,10 @@ public class MainActivity extends Activity {
         Intent intent = new Intent(INSTAGRAM_ADD_TO_STORY);
         intent.setPackage(INSTAGRAM_PACKAGE);
         intent.putExtra("source_application", appId);
+        // Best-effort link attribution/sticker extras; Instagram may ignore them on Android.
+        intent.putExtra("content_url", link.destinationUrl);
+        intent.putExtra("link_url", link.destinationUrl);
+        intent.putExtra("link_text", "Watch on YouTube");
         intent.setDataAndType(cardUri, "image/jpeg");
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         intent.setClipData(ClipData.newRawUri("story_card", cardUri));

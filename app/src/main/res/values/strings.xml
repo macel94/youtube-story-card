@@ -11,7 +11,7 @@
     <string name="loading_preview">Loading the video preview…</string>
     <string name="link_changed">Link changed. Tap Create Story Card to build a new preview.</string>
     <string name="preview_ready">Preview ready. Save it, copy the link, or open Instagram Story.</string>
-    <string name="story_editor_cue">In Instagram, tap Stickers → Link → Paste.</string>
+    <string name="story_editor_cue">In Instagram, tap Stickers → Link → Paste if the link was not added automatically.</string>
     <string name="manual_cue">Manual path: Save Image, then add it as a Story in Instagram. Copy Link, then in Instagram tap Stickers → Link → Paste.</string>
     <string name="handoff_not_configured">This build has no Meta App ID, so it cannot open Instagram directly. Save Image, then add the card as a Story. Copy Link, then in Instagram tap Stickers → Link → Paste.</string>
     <string name="instagram_unavailable">Instagram is not available for Story handoff. Save Image, then add the card as a Story. Copy Link, then in Instagram tap Stickers → Link → Paste.</string>

@@ -105,6 +105,14 @@ public class StoryLayoutTest {
         assertTrue("Link pill should have room for text",
                 StoryLayout.LINK_HEIGHT > 0
                         && StoryLayout.textWidth() > 2 * StoryLayout.LINK_HORIZONTAL_PADDING);
+        assertTrue("Watermark should be present",
+                StoryLayout.WATERMARK_TEXT != null
+                        && !StoryLayout.WATERMARK_TEXT.trim().isEmpty());
+        assertTrue("Watermark should sit in the bottom-right corner",
+                StoryLayout.WATERMARK_RIGHT > StoryLayout.WIDTH / 2
+                        && StoryLayout.WATERMARK_RIGHT <= StoryLayout.WIDTH
+                        && StoryLayout.WATERMARK_BASELINE <= StoryLayout.HEIGHT
+                        && StoryLayout.WATERMARK_BASELINE > StoryLayout.STICKER_SAFE_TOP);
     }
 
     private static void assertContained(int[] rect, int srcW, int srcH,

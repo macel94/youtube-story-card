@@ -111,6 +111,18 @@ public final class StoryRenderer {
                 - linkMetrics.ascent;
         canvas.drawText(link, StoryLayout.WIDTH / 2f, linkBaseline, linkPaint);
 
+        TextPaint watermarkPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        watermarkPaint.setColor(StoryLayout.WATERMARK_COLOR);
+        watermarkPaint.setTextSize(StoryLayout.WATERMARK_TEXT_SIZE);
+        watermarkPaint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        watermarkPaint.setTextAlign(Paint.Align.RIGHT);
+        watermarkPaint.setSubpixelText(true);
+        canvas.drawText(
+                StoryLayout.WATERMARK_TEXT,
+                StoryLayout.WATERMARK_RIGHT,
+                StoryLayout.WATERMARK_BASELINE,
+                watermarkPaint);
+
         return output;
     }
 }
